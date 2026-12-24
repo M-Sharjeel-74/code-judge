@@ -1,0 +1,11 @@
+# AI log: <prompt-id>
+- Date:
+- Member:
+- Tool and model:
+- Task:
+- Prompt used: prompts/<file>
+- Follow-up prompts (exact text):
+- Summary of output:
+- What was wrong, insecure or missing (real only; "none found" is allowed):
+- How we detected it:
+- What we changed (commit hash):
