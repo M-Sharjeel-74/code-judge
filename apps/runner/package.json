@@ -1,0 +1,11 @@
+{
+  "name": "@code-judge/runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@code-judge/shared": "0.1.0",
+    "pino": "10.4.0",
+    "zod": "4.6.7"
+  }
+}
