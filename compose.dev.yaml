@@ -1,0 +1,55 @@
+# Development with hot reload:
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build --watch
+# Compose copies changed files into the containers. This works the same on Windows, Mac and
+# Linux, unlike bind mounts, where Windows file-change events often never arrive.
+x-shared-sync: &shared-sync
+  action: sync+restart
+  path: ./packages/shared/src
+  target: /app/packages/shared/src
+
+services:
+  api:
+    build: { target: dev }
+    read_only: false
+    command: ["node", "apps/api/src/index.js"]
+    develop:
+      watch:
+        - { action: sync+restart, path: ./apps/api/src, target: /app/apps/api/src }
+        - *shared-sync
+        - { action: rebuild, path: ./package-lock.json }
+
+  worker:
+    build: { target: dev }
+    read_only: false
+    command: ["node", "apps/worker/src/index.js"]
+    develop:
+      watch:
+        - { action: sync+restart, path: ./apps/worker/src, target: /app/apps/worker/src }
+        - *shared-sync
+        - { action: rebuild, path: ./package-lock.json }
+
+  runner:
+    build: { target: dev }
+    read_only: false
+    command: ["node", "apps/runner/src/index.js"]
+    develop:
+      watch:
+        - { action: sync+restart, path: ./apps/runner/src, target: /app/apps/runner/src }
+        - *shared-sync
+        - { action: rebuild, path: ./package-lock.json }
+
+  web:
+    build: { context: ., target: dev }
+    init: true
+    command: ["npm", "run", "dev", "-w", "@code-judge/web", "--", "--host", "0.0.0.0"]
+    environment:
+      API_URL: http://api:3000
+    ports: ["127.0.0.1:${WEB_DEV_PORT:-5173}:5173"]
+    networks: [public]
+    depends_on:
+      api: { condition: service_healthy }
+    develop:
+      watch:
+        - { action: sync, path: ./apps/web/src, target: /app/apps/web/src }
+        - { action: sync, path: ./packages/shared/src, target: /app/packages/shared/src }
+        - { action: rebuild, path: ./package-lock.json }
