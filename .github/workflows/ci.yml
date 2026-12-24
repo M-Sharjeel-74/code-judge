@@ -1,0 +1,58 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Create .env with random secrets
+        run: docker run --rm -v "$PWD:/w" -w /w node:26-alpine node scripts/init-env.mjs
+      - run: docker compose build lint test
+      - run: docker compose run --rm lint
+      - run: docker compose run --rm test
+
+  dependencies:
+    name: Dependency scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: docker run --rm -v "$PWD:/w:ro" -w /w node:26-alpine npm audit --audit-level=high
+
+  images:
+    name: Build, scan and start the stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Create .env with random secrets
+        run: docker run --rm -v "$PWD:/w" -w /w node:26-alpine node scripts/init-env.mjs
+      - run: docker compose build
+      - name: Scan images for fixable high and critical vulnerabilities
+        run: sh scripts/scan-images.sh
+      - name: Start everything and wait until healthy
+        run: docker compose up -d --wait --wait-timeout 180
+      - run: docker compose run --rm --build migrate
+      - name: Check /health and the page
+        run: |
+          curl -fsS http://127.0.0.1:3000/health
+          curl -fsS http://127.0.0.1:3000/ | grep -q 'id="root"'
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v

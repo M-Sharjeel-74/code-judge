@@ -1,0 +1,3 @@
+# Scripts and Dockerfiles must keep Linux line endings, even on Windows.
+* text=auto eol=lf
+*.docx binary

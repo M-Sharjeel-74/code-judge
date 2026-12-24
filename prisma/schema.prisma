@@ -1,0 +1,4 @@
+// Tables are added in P01.
+datasource db {
+  provider = "postgresql"
+}
